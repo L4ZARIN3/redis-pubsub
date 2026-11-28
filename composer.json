@@ -1,0 +1,64 @@
+{
+    "name": "l4zarin3/redis-pubsub",
+    "description": "Declarative Redis Pub/Sub consumption, AOP interception, and publishing layer with PHP Attributes for Hyperf",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "php",
+        "hyperf",
+        "redis",
+        "pubsub",
+        "aop",
+        "attributes",
+        "swoole"
+    ],
+    "require": {
+        "php": "^8.4",
+        "ext-json": "*",
+        "ext-redis": "^5.0 || ^6.0",
+        "ext-swoole": "*",
+        "friendsofhyperf/redis-subscriber": "^3.2",
+        "hyperf/config": "^3.2",
+        "hyperf/context": "^3.2",
+        "hyperf/contract": "^3.2",
+        "hyperf/coordinator": "^3.2",
+        "hyperf/coroutine": "^3.2",
+        "hyperf/di": "^3.2",
+        "hyperf/logger": "^3.2",
+        "hyperf/process": "^3.2",
+        "hyperf/redis": "^3.2",
+        "hyperf/support": "^3.2",
+        "psr/container": "^1.0 || ^2.0",
+        "psr/log": "^2.0 || ^3.0"
+    },
+    "require-dev": {
+        "hyperf/testing": "^3.2",
+        "mockery/mockery": "^1.6",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "HyperfRedisPubSub\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "HyperfRedisPubSub\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "hyperf": {
+            "config": "HyperfRedisPubSub\\ConfigProvider"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

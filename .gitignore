@@ -1,0 +1,6 @@
+/vendor/
+/composer.lock
+/.phpunit.result.cache
+/.phpunit.cache/
+/runtime/
+/prompt_pacote_redis_pub_sub_aop_hyperf_3_2_e_php_8_4.md
