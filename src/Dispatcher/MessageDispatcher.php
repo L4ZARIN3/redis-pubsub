@@ -52,6 +52,9 @@ class MessageDispatcher implements MessageDispatcherInterface
     /** @var array<string, ?list<class-string>> */
     private array $proxiedMethodTargetCache = [];
 
+    /** @var array<string, bool> */
+    private array $activeAspectCache = [];
+
     public function __construct(
         private readonly ContainerInterface $container,
         private readonly SerializerInterface $serializer,
@@ -479,6 +482,17 @@ class MessageDispatcher implements MessageDispatcherInterface
      * @param ?class-string $specificAspect
      */
     private function hasActivePackageAspect(array $targetClasses, string $methodName, ?string $specificAspect = null): bool
+    {
+        $key = implode('|', $targetClasses) . '::' . $methodName . '::' . ($specificAspect ?? '*');
+
+        return $this->activeAspectCache[$key] ??= $this->computeActivePackageAspect($targetClasses, $methodName, $specificAspect);
+    }
+
+    /**
+     * @param list<class-string> $targetClasses
+     * @param ?class-string $specificAspect
+     */
+    protected function computeActivePackageAspect(array $targetClasses, string $methodName, ?string $specificAspect): bool
     {
         $aspectsToCheck = $specificAspect !== null ? [$specificAspect] : self::ASPECT_PIPELINE;
         $classAspects = AspectCollector::get('classes', []);
