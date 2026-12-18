@@ -32,7 +32,6 @@ use function array_key_exists;
 use function Hyperf\Support\class_uses_recursive;
 use function in_array;
 use function is_array;
-use function is_file;
 use function is_string;
 
 class MessageDispatcher implements MessageDispatcherInterface
@@ -383,14 +382,8 @@ class MessageDispatcher implements MessageDispatcherInterface
             return null;
         }
 
-        $file = $reflectionMethod->getFileName();
-        $startLine = $reflectionMethod->getStartLine();
-        $endLine = $reflectionMethod->getEndLine();
-
-        if (is_string($file) && $file !== '' && is_file($file) && $startLine !== false && $endLine !== false) {
-            if (! $this->methodSourceContainsProxyCall($file, $startLine, $endLine)) {
-                return null;
-            }
+        if (! Aspect::parse($declaringClassName)->shouldRewrite($methodName)) {
+            return null;
         }
 
         if ($matchedTrait !== null) {
@@ -463,18 +456,6 @@ class MessageDispatcher implements MessageDispatcherInterface
         }
 
         return array_values($visited);
-    }
-
-    private function methodSourceContainsProxyCall(string $file, int $startLine, int $endLine): bool
-    {
-        $lines = @file($file);
-        if ($lines === false) {
-            return true;
-        }
-
-        $slice = array_slice($lines, max(0, $startLine - 1), max(1, $endLine - $startLine + 1));
-
-        return preg_match('/__proxyCall\s*\(/', implode('', $slice)) === 1;
     }
 
     /**
