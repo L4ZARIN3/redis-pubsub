@@ -61,6 +61,8 @@ return [
         'reconnect' => true,
         'reconnect_interval' => 3,
         'max_reconnect_attempts' => 0, // 0 = ilimitado
+        'max_in_flight' => 1024, // 0 = ilimitado; teto de corrotinas de handlers concorrentes (backpressure)
+        'drain_timeout' => 5.0, // espera máx. (s) por handlers in-flight no shutdown; <=0 = sem limite
     ],
 
     'idempotency' => [
@@ -231,6 +233,42 @@ Executados em ordem decrescente de prioridade:
 3. `IdempotencyAspect` (`300`): deduplicação via `SET {prefix}{hash} 1 NX EX {ttl}` usando o `publish_pool`. Libera a chave automaticamente em exceções não-ignoradas.
 4. `ConcurrencyAndTimeoutAspect` (`200`): controla `maxConcurrency` via semáforo `Swoole\Coroutine\Channel` e aplica `timeout` em corrotina isolada.
 5. `RetryAndDeadLetterAspect` (`100`): retentativas com backoff exponencial via `Coroutine::sleep()`, respeita `ignoreExceptions` e publica envelope completo na `deadLetterChannel` (`original_channel`, `pattern`, `payload`, `exception_class`, `exception_message`, `attempts`, `failed_at`) ao esgotar as tentativas.
+
+---
+
+## 6. Concorrência, backpressure e modo de servidor
+
+### `max_in_flight` (backpressure)
+
+Handlers `concurrent: true` rodam em corrotinas separadas. Sem limite, uma rajada de mensagens
+spawnava corrotinas ilimitadamente (verificado: 50 mensagens → 52 corrotinas vivas). O consumer
+agora aplica um semáforo `consumer.max_in_flight` (default `1024`, `0` = ilimitado): antes de
+spawnar cada handler concorrente ele adquire um slot; se saturado, bloqueia a entrada de novas
+mensagens (backpressure), limitando memória. O shutdown continua responsivo (`stop()` fecha o canal).
+
+> **Limitação do vendor:** o `friendsofhyperf/redis-subscriber` usa um buffer de mensagens de 100
+> posições e **força disconnect se ficar cheio por 30s** (log `Message channel (...) is 30 seconds
+> full, disconnected`). Sob overload sustentado além da capacidade, ainda pode haver
+> disconnect+reconnect — e Redis Pub/Sub não replays mensagens perdidas. Mitigue com handlers
+> rápidos, `maxConcurrency` por handler e monitorando esse log. `max_in_flight` limita o acúmulo
+> de corrotinas, mas não elimina essa válvula do vendor.
+
+### Trade-off do timeout (semântica intencional)
+
+Quando um handler com `timeout` estoura, o slot de `maxConcurrency` é **liberado imediatamente**
+para novas mensagens (favorece throughput/recuperação). A corrotina filha não é morta (Swoole não
+mata corrotinas): o timeout é **cooperativo** via `ExecutionToken`, e o handler pode completar
+efeitos colaterais depois do timeout. Custo aceito: a concorrência real pode exceder
+`maxConcurrency` transitoriamente enquanto filhos órfãos terminam. Comportamento coberto por teste.
+
+### Modo de servidor: `SWOOLE_BASE` e `SWOOLE_PROCESS`
+
+O pacote é **independente do modo de servidor**. O consumo roda num custom process
+(`RedisSubscriberProcess`, `AbstractProcess` com `enableCoroutine=true`), que tem contexto de
+corrotinas próprio em qualquer modo. O pacote **não usa** `sendMessage`/`pipeMessage`/IPC
+dependente de modo (verificado: zero ocorrências no `src/`). A concorrência é por corrotinas +
+`Swoole\Coroutine\Channel`, não por pipes entre workers. Trocar `SWOOLE_BASE` ↔ `SWOOLE_PROCESS`
+no serviço hospedeiro não altera o funcionamento do pacote.
 
 ---
 
