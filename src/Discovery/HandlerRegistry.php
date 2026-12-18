@@ -387,7 +387,7 @@ class HandlerRegistry
         $timeout = $methodAttr->timeout ?? $classAttr?->timeout;
         $deadLetterChannel = $methodAttr->deadLetterChannel ?? $classAttr?->deadLetterChannel;
         $log = $methodAttr->log ?? ($classAttr !== null && $classAttr->log);
-        $concurrent = $classAttr !== null ? $classAttr->concurrent : true;
+        $concurrent = $methodAttr->concurrent ?? ($classAttr !== null ? $classAttr->concurrent : true);
         $group = $classAttr?->group;
 
         if ($retry < 0) {

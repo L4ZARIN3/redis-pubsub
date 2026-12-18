@@ -27,6 +27,7 @@ class OnRedisMessage extends AbstractMultipleAnnotation
         public ?float $backoffMultiplier = null,
         public ?float $timeout = null,
         public ?int $maxConcurrency = null,
+        public ?bool $concurrent = null,
         public bool $idempotent = false,
         public ?string $idempotencyKey = null,
         public int $idempotencyTtl = 60,

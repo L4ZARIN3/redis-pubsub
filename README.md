@@ -167,6 +167,8 @@ Classes que possuem métodos anotados com `#[OnRedisMessage]`, `#[OnRedisPattern
 
 Todos os Attributes de método suportam `Attribute::IS_REPEATABLE`, permitindo múltiplos canais, padrões ou hooks no mesmo método.
 
+`concurrent` pode ser sobrescrito por método (ex.: `#[OnRedisMessage(channel: 'x', concurrent: false)]`); sem override, vale o `concurrent` da classe (default `true`).
+
 ---
 
 ### 2. Hidratação de DTOs

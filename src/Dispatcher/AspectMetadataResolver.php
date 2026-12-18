@@ -72,7 +72,7 @@ final class AspectMetadataResolver
             target: $target,
             rawTarget: $rawTarget,
             group: $classAttr?->group,
-            concurrent: $classAttr !== null ? $classAttr->concurrent : true,
+            concurrent: $methodAttr->concurrent ?? ($classAttr !== null ? $classAttr->concurrent : true),
             retry: $methodAttr->retry ?? ($classAttr !== null ? $classAttr->retry : 0),
             retryDelayMs: $methodAttr->retryDelayMs ?? ($classAttr !== null ? $classAttr->retryDelayMs : 100),
             backoffMultiplier: $methodAttr->backoffMultiplier ?? ($classAttr !== null ? $classAttr->backoffMultiplier : 1.0),
