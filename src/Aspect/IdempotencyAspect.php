@@ -13,6 +13,7 @@ use HyperfRedisPubSub\Attribute\OnRedisPattern;
 use HyperfRedisPubSub\Dispatcher\AspectMetadataResolver;
 use HyperfRedisPubSub\Dispatcher\MessageContext;
 use HyperfRedisPubSub\Dispatcher\PayloadFilter;
+use HyperfRedisPubSub\Exception\HandlerTimeoutException;
 use HyperfRedisPubSub\Exception\SerializationException;
 use Throwable;
 
@@ -77,7 +78,12 @@ class IdempotencyAspect extends AbstractAspect
         try {
             return $proceedingJoinPoint->process();
         } catch (Throwable $e) {
-            if (! AspectMetadataResolver::isIgnoredException($e, $handler->ignoreExceptions)) {
+            // A timeout is uncertain: the handler may still complete in its orphaned
+            // coroutine, so keep the key to avoid double-processing on redelivery.
+            $keepKey = $e instanceof HandlerTimeoutException
+                || AspectMetadataResolver::isIgnoredException($e, $handler->ignoreExceptions);
+
+            if (! $keepKey) {
                 try {
                     $redis->del($redisKey);
                 } catch (Throwable) {
