@@ -31,6 +31,9 @@ class ConnectionConsumer
     /** @var ?Channel<bool> */
     private ?Channel $stopChannel = null;
 
+    /** @var ?Channel<bool> */
+    private ?Channel $inFlight = null;
+
     /** @var Closure(): SubscriberAdapterInterface */
     private readonly Closure $adapterFactory;
 
@@ -81,6 +84,8 @@ class ConnectionConsumer
         if (Coroutine::inCoroutine()) {
             $this->stopChannel = new Channel(1);
             $this->drainChannel = new Channel(1);
+            $maxInFlight = (int) ($this->consumerConfig['max_in_flight'] ?? 1024);
+            $this->inFlight = $maxInFlight > 0 ? new Channel($maxInFlight) : null;
         }
 
         $reconnectEnabled = (bool) ($this->consumerConfig['reconnect'] ?? true);
@@ -156,6 +161,8 @@ class ConnectionConsumer
             $this->stopChannel = null;
             $this->drainChannel?->close();
             $this->drainChannel = null;
+            $this->inFlight?->close();
+            $this->inFlight = null;
         }
     }
 
@@ -164,6 +171,7 @@ class ConnectionConsumer
         $this->stopped = true;
         $this->adapter?->close();
         $this->stopChannel?->close();
+        $this->inFlight?->close();
     }
 
     /**
@@ -279,11 +287,15 @@ class ConnectionConsumer
 
         foreach ($handlers as $handler) {
             if ($handler->concurrent && Coroutine::inCoroutine()) {
+                if ($this->inFlight !== null && ! $this->inFlight->push(true)) {
+                    return;
+                }
                 ++$this->activeCoroutines;
                 Coroutine::create(function () use ($handler, $message): void {
                     try {
                         $this->safeDispatch($handler, $message);
                     } finally {
+                        $this->inFlight?->pop();
                         $this->decrementActiveCoroutines();
                     }
                 });
